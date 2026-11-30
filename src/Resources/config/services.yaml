@@ -17,6 +17,8 @@ services:
             - '../../Controller/PushTestController.php'
             # Spec 220 S4: registered by PwaExtension only with brand.mode auto and nowo-tech/brand-contracts installed.
             - '../../Brand/'
+            # 1.18 (REQ-RUNTIME-004): the settings port and its providers are registered by PwaExtension.
+            - '../../Settings/'
 
     Nowo\PwaBundle\EventSubscriber\PwaBootstrapStatelessCookieSubscriber:
         arguments:
@@ -50,6 +52,7 @@ services:
             $offlineLayout: '%nowo_pwa.web_ui.layout_template%'
             $manifestOverlayProviders: !tagged_iterator nowo_pwa.manifest_overlay_provider
             $brand: '@?Nowo\PwaBundle\Brand\PwaBrand'
+            $configProvider: '@Nowo\PwaBundle\Settings\PwaConfigProviderInterface'
 
     Nowo\PwaBundle\Twig\PwaTwigExtension:
         arguments:

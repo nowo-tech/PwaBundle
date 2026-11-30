@@ -8,6 +8,7 @@ use Minishlink\WebPush\WebPush;
 use Nowo\PwaBundle\Controller\PushTestController;
 use Nowo\PwaBundle\DependencyInjection\Compiler\PushSubscriptionProviderPass;
 use Nowo\PwaBundle\DependencyInjection\PwaExtension;
+use Nowo\PwaBundle\Settings\FallbackPwaConfigProvider;
 use Nowo\PwaBundle\WebPush\Exception\WebPushDependencyException;
 use Nowo\PwaBundle\WebPush\LegacyPushSubscriptionProviderAdapter;
 use Nowo\PwaBundle\WebPush\MinishlinkWebPushSender;
@@ -153,7 +154,7 @@ final class WebPushExtensionTest extends TestCase
     private function compileWith(ContainerBuilder $container, array $providers, bool $public = false): void
     {
         foreach (array_keys($container->getDefinitions()) as $id) {
-            if (!in_array($id, ['service_container', PushTestController::class, MinishlinkWebPushSender::class, WebPushEndpointGuard::class, WebPushHttpClientFactory::class], true)) {
+            if (!in_array($id, ['service_container', PushTestController::class, MinishlinkWebPushSender::class, WebPushEndpointGuard::class, WebPushHttpClientFactory::class, FallbackPwaConfigProvider::class], true)) {
                 $container->removeDefinition($id);
             }
         }

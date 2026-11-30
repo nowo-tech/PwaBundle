@@ -94,6 +94,16 @@ final class Configuration implements ConfigurationInterface
         ServiceWorkerNodeDefinition::configure($root->children()->arrayNode('service_worker'));
         WebPushNodeDefinition::configure($root->children()->arrayNode('web_push'));
 
+        $root->children()->arrayNode('settings')
+            ->info('Runtime settings source (1.18, REQ-RUNTIME-004). The VAPID keys and the HTTP cache lifetimes are served by PwaConfigProviderInterface; a host may alias that interface to its own provider.')
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->booleanNode('instance_settings')
+                    ->info('Opt in to the "pwa" Instance Settings section (nowo-tech/instance-settings-bundle): stored values win over this configuration, the VAPID private key is an encrypted secret. Off: the configuration / .env only.')
+                    ->defaultFalse()
+                ->end()
+            ->end();
+
         $installPromptNode = $root->children()->arrayNode('install_prompt');
         $installPromptNode
             ->addDefaultsIfNotSet()

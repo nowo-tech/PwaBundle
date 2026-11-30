@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nowo\PwaBundle\Tests\Integration;
 
+use Nowo\PwaBundle\Tests\Support\TestVapidKeys;
 use Nowo\PwaBundle\Twig\PwaWebPushTwigExtension;
 use Nowo\PwaBundle\WebPush\MinishlinkWebPushSender;
 use Nowo\UiKitBundle\Theme\Theme;
@@ -59,7 +60,7 @@ final class PushTemplatesTest extends TestCase
         self::assertStringContainsString('data-controller="push-diagnostics"', $html);
         self::assertStringContainsString('data-push-diagnostics-test-url-value="/pwa/push/test"', $html);
         self::assertStringContainsString('data-push-diagnostics-csrf-token-value="tok"', $html);
-        self::assertStringContainsString('data-push-diagnostics-vapid-public-key-value="pub"', $html);
+        self::assertStringContainsString('data-push-diagnostics-vapid-public-key-value="' . TestVapidKeys::pair()['publicKey'] . '"', $html);
         self::assertStringContainsString('data-push-diagnostics-preference-value=""', $html);
         self::assertStringContainsString('data-push-diagnostics-auto-value="true"', $html);
 
@@ -149,7 +150,7 @@ final class PushTemplatesTest extends TestCase
         $twig->addExtension(new PwaWebPushTwigExtension(
             ['enabled' => true, 'test_enabled' => true, 'test_route' => 'nowo_pwa_push_test', 'csrf_token_id' => 'nowo_pwa_push'],
             $urlGenerator,
-            new MinishlinkWebPushSender('pub', 'priv'),
+            new MinishlinkWebPushSender(TestVapidKeys::pair()['publicKey'], TestVapidKeys::pair()['privateKey']),
             $csrf,
         ));
 

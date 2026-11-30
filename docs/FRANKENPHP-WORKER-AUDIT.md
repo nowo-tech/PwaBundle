@@ -61,7 +61,8 @@ A bundle that is safe under **B** is safe under **A** and under classic mode / P
 | `PwaDataCollector` (`data_collector`, only when `kernel.debug`) | yes | `$data`, fully overwritten in `collect()`, cleared via `kernel.reset` | ✅ | ✅ (debug only; see W-01) |
 | `PushTestController` (only with `web_push.test_notification.enabled`) | yes | none (`readonly`; the user and identifier are read from the token storage per request) | ✅ | ✅ |
 | `LegacyPushSubscriptionProviderAdapter` (1.16, only when the host implements the deprecated port) | yes | none (`readonly`; reads the token on every call and answers only for that user) | ✅ | ✅ |
-| `MinishlinkWebPushSender` / `WebPushEndpointGuard` / `WebPushHttpClientFactory` | yes | none (config only; the HTTP client is built per send) | ✅ | ✅ |
+| `MinishlinkWebPushSender` / `WebPushEndpointGuard` / `WebPushHttpClientFactory` | yes | none (config only; the HTTP client is built per send; since 1.18 the VAPID pair is read from `PwaConfigProviderInterface` on every call) | ✅ | ✅ |
+| `FallbackPwaConfigProvider` / `PwaConfigResolver` (1.18, REQ-RUNTIME-004) | yes | none (`readonly`; the resolver reads Instance Settings on every call, whose memo lives for one request and is cleared on save; covered by `RuntimeSettingsKernelTest` with the services resetter removed) | ✅ | ✅ |
 
 ## Findings
 

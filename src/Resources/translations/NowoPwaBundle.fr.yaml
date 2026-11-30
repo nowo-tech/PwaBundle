@@ -146,3 +146,17 @@ browser_hint:
     banner: 'Nous ne reconnaissons pas ce navigateur : consultez le guide pour savoir s’il prend en charge les notifications push.'
     install: Cherchez « Installer l’application » ou « Ajouter à l’écran d’accueil » dans le menu du navigateur. Les navigateurs Chromium (Chrome, Edge, Brave, Vivaldi…) le permettent généralement.
     push: Le Web Push nécessite un navigateur récent avec la Push API et un service worker en HTTPS. Autorisez les notifications de ce site via le cadenas de la barre d’adresse ou les paramètres de sites du navigateur.
+
+settings:
+    pwa:
+        label: "Application web progressive"
+        intro: "Clés de signature Web Push et durées de cache HTTP. Les champs vides utilisent la configuration de l’application. Une nouvelle paire de clés VAPID invalide tous les abonnements push existants : les utilisateurs doivent se réabonner."
+        vapid_public_key: "Clé publique VAPID"
+        vapid_public_key_help: "Clé publique en base64 URL-safe. Ne la changez qu’avec la clé privée."
+        vapid_private_key: "Clé privée VAPID"
+        vapid_private_key_help: "Chiffrée. Une nouvelle paire de clés invalide tous les abonnements push existants."
+        vapid_subject: "Sujet VAPID"
+        vapid_subject_help: "Adresse mailto: ou URL https que les services push peuvent contacter. Vide : mailto:webmaster@localhost."
+        manifest_cache_max_age: "Cache du manifeste (secondes)"
+        service_worker_cache_max_age: "Cache du service worker (secondes)"
+        cache_max_age_help: "0 désactive le cache (no-store)."

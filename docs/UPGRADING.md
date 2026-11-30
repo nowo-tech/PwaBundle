@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.18.0](#to-1180)
 - [To 1.17.1](#to-1171)
 - [To 1.17.0](#to-1170)
 - [To 1.16.0](#to-1160)
@@ -58,6 +59,41 @@
   - [Twig-CS-Fixer (maintainers)](#twig-cs-fixer-maintainers)
 
 ## Unreleased
+
+## To 1.18.0
+
+From **1.17.x**:
+
+```bash
+composer update nowo-tech/pwa-bundle
+```
+
+No configuration change is required. With valid VAPID keys in `.env` / the bundle configuration nothing changes.
+
+- **Invalid VAPID values now fail closed.** A public key that is not a 65-byte P-256 point, a private key that is not
+  32 bytes, or a subject that is neither `mailto:` nor a URL makes `WebPushSenderInterface::isConfigured()` return
+  false and `getPublicKey()` null; `send()` logs an error and throws. These values could not sign a push before either
+  (minishlink/web-push rejected them), but the diagnostics panel showed them as configured. Check the log for
+  `PwaBundle: Web Push not sent.` after the update.
+- **Cache lifetimes** above `2147483647` seconds are clamped to it.
+- **Serving the settings from the database (optional).** Install `nowo-tech/instance-settings-bundle` (^1.25) and set:
+
+  ```yaml
+  nowo_pwa:
+      settings:
+          instance_settings: true
+  ```
+
+  Then run `bin/console nowo:instance-settings:seed-from-fallbacks` once if you want the `.env` values copied into the
+  `pwa` section. Store **both** VAPID keys together: a half-stored pair switches Web Push off. Without the bundle the
+  container build fails with a clear message.
+- **Your own provider.** Implement `Nowo\PwaBundle\Settings\PwaConfigProviderInterface` and alias it in your services
+  (see [USAGE](USAGE.md#runtime-settings-from-env-or-the-database)). Read values per call; do not cache them across
+  requests.
+- **Constructing `MinishlinkWebPushSender` yourself** keeps working: the key arguments are now optional, and a new last
+  argument `configProvider:` takes a provider instead.
+- **Rotating VAPID keys** invalidates every existing subscription (no overlap window): see
+  [VAPID key rotation](CONFIGURATION.md#vapid-key-rotation).
 
 ## To 1.17.1
 
