@@ -18,6 +18,7 @@
 - [Using it from a DDD / hexagonal application](#using-it-from-a-ddd--hexagonal-application)
   - [Standard Symfony host](#standard-symfony-host)
   - [DDD / hexagonal host](#ddd--hexagonal-host)
+- [Runtime settings from .env or the database](#runtime-settings-from-env-or-the-database)
 - [Content Security Policy](#content-security-policy)
 - [Overrides](#overrides)
 - [Assets](#assets)
@@ -379,6 +380,49 @@ final readonly class PushSubscriptionProvider implements PushRecipientSubscripti
 
 Known limitations: no event is dispatched when a push service reports a subscription as gone (only the test endpoint
 calls `removeRecipientSubscription()`); the offline page requires `nowo-tech/ui-kit-bundle`.
+
+## Runtime settings from .env or the database
+
+Since 1.18 the VAPID keys and the manifest / service worker cache lifetimes are served by
+`Nowo\PwaBundle\Settings\PwaConfigProviderInterface`, asked on every push and every response (no container rebuild,
+worker-safe). Pick one source:
+
+1. **`.env` (default, nothing to do)**: `nowo_pwa.web_push.vapid.*` with `%env(VAPID_PUBLIC_KEY)%` and friends.
+2. **InstanceSettings** (admin screen, private key encrypted): install `nowo-tech/instance-settings-bundle` and set
+   `nowo_pwa.settings.instance_settings: true`. The `pwa` section appears on the settings screen; empty fields keep the
+   `.env` values. Run `bin/console nowo:instance-settings:seed-from-fallbacks` once to copy the `.env` values into it.
+3. **Your own store**: implement the interface and alias it:
+
+```php
+use Nowo\PwaBundle\Settings\PwaConfigProviderInterface;
+use Nowo\PwaBundle\Settings\VapidCredentials;
+
+final class VaultPwaConfigProvider implements PwaConfigProviderInterface
+{
+    public function __construct(private SecretVault $vault) {}
+
+    public function vapid(): VapidCredentials
+    {
+        // Read per call (worker mode): never cache across requests.
+        return new VapidCredentials($this->vault->get('vapid_public'), $this->vault->get('vapid_private'), 'mailto:ops@example.com');
+    }
+
+    public function manifestCacheMaxAge(): int { return 3600; }
+
+    public function serviceWorkerCacheMaxAge(): int { return 0; }
+}
+```
+
+```yaml
+# config/services.yaml
+services:
+    Nowo\PwaBundle\Settings\PwaConfigProviderInterface: '@App\Pwa\VaultPwaConfigProvider'
+```
+
+The bundle validates whatever the provider returns. Invalid or missing VAPID keys switch Web Push off (logged, the key
+is never logged). Cache lifetimes are clamped. Changing the key pair invalidates every existing push subscription: see
+[VAPID key rotation](CONFIGURATION.md#vapid-key-rotation). The declared settings, with their env-only flags, are listed
+in [Configuration](CONFIGURATION.md#settings-table) and in `PwaSettings::settings()`.
 
 ## Content Security Policy
 

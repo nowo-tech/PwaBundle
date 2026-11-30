@@ -47,7 +47,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Runtime settings port (REQ-RUNTIME-004 wave 1, REQ-ARCH-001 rule 8): `Nowo\PwaBundle\Settings\PwaConfigProviderInterface`
+  serves the Web Push VAPID key pair and subject (`VapidCredentials`, private key secret) and the manifest / service
+  worker cache lifetimes. The sender and `PwaController` ask it on every use, so a changed value applies to the next
+  request without a container rebuild (worker-safe, REQ-RUNTIME-002). Default `FallbackPwaConfigProvider` (bundle
+  configuration / `.env`, unchanged behaviour); opt-in `nowo_pwa.settings.instance_settings: true` uses
+  `PwaConfigResolver` and the new `pwa` Instance Settings section (private key as an encrypted secret, key pair read as
+  a pair, seed from fallbacks). A host replaces the provider by aliasing the interface.
+- `PwaSettings::settings()`: the declared env-style settings (key, type, default, secret, env-only), also documented as a
+  table in `docs/CONFIGURATION.md`. `install_prompt.dismiss_key` / `never_dismiss_key` / `dismiss_days`, `web_push.enabled`,
+  `allowed_endpoint_hosts` and the HTTP timeouts are env-only.
+- `docs/CONFIGURATION.md` documents VAPID key rotation (a new pair invalidates every subscription; no overlap window).
+
 ### Changed
+
+- Every VAPID key is validated before use: the public key must be a 65-byte P-256 point and the private key 32 bytes,
+  in base64url or base64 without padding or with canonical padding. Invalid or missing keys fail closed:
+  `isConfigured()` false, `getPublicKey()` null, and `send()` logs an error naming the setting (never the key) and
+  throws before any request. Before, a malformed non-empty key counted as configured and failed inside the library.
+  Accepted keys are handed to minishlink/web-push (and returned by `getPublicKey()`) in canonical unpadded base64url,
+  so the library never rejects a key the bundle accepted.
+- Any non-empty VAPID subject is still accepted, as minishlink/web-push does. A subject that is neither `mailto:` nor a
+  URL (e.g. a bare `admin@example.com`) still signs, and each send logs a warning (without any key).
+- Cache lifetimes are clamped to `0 … 2147483647` seconds.
+- `MinishlinkWebPushSender`: the key arguments are optional and a new last argument `$configProvider` takes the port.
+- Dependencies: `nowo-tech/ui-kit-bundle` 2.79, `twig/extra-bundle` 3.31, `friendsofphp/php-cs-fixer` 3.95.32,
+  `phpstan/phpstan-symfony` 2.1.3, `phpstan/phpstan-phpunit` 2.1.5, `vincentlanglet/twig-cs-fixer` 4.2.0, `vite` 8.4.0
+  (lockfiles; replaces Dependabot #103–#108). `nowo-tech/instance-settings-bundle` ^1.25 added to `require-dev` and
+  `suggest`. Two templates follow the twig-cs-fixer 4.2 rules (`include()` function, hash spacing; same output).
 
 - PHP 8.6: `composer.json` allows PHP below 8.7 (was below 8.6). CI adds a forward-compatibility workflow with a
   PHP 8.6 cell and a Symfony 8.2 cell (both stable, no allowed failures).

@@ -10,6 +10,8 @@ use Nowo\PwaBundle\DependencyInjection\Configuration;
 use Nowo\PwaBundle\Service\ManifestBuilder;
 use Nowo\PwaBundle\Service\ManifestOverlayProviderInterface;
 use Nowo\PwaBundle\Service\ServiceWorkerScriptBuilder;
+use Nowo\PwaBundle\Settings\PwaConfigProviderInterface;
+use Nowo\PwaBundle\Settings\PwaSettings;
 use Nowo\PwaBundle\View\OfflinePage;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -32,6 +34,7 @@ final class PwaController extends AbstractController
      * @param iterable<ManifestOverlayProviderInterface> $manifestOverlayProviders
      * @param string|null $offlineLayout web_ui.layout_template (null = UiKit status layout)
      * @param PwaBrand|null $brand brand consumer (spec 220 S4); null when `brand.mode: off` or brand-contracts is absent
+     * @param PwaConfigProviderInterface|null $configProvider runtime cache lifetimes (1.18); null = `$httpConfig`
      */
     public function __construct(
         private readonly bool $enabled,
@@ -46,6 +49,7 @@ final class PwaController extends AbstractController
         private readonly ?UrlGeneratorInterface $urlGenerator = null,
         private readonly ?string $offlineLayout = null,
         private readonly ?PwaBrand $brand = null,
+        private readonly ?PwaConfigProviderInterface $configProvider = null,
     ) {
     }
 
@@ -71,7 +75,7 @@ final class PwaController extends AbstractController
         $response->headers->set('Content-Type', 'application/manifest+json');
         $this->applyCacheHeaders(
             $response,
-            (int) ($this->httpConfig['manifest_cache_max_age'] ?? 3600),
+            PwaSettings::clampMaxAge($this->configProvider?->manifestCacheMaxAge() ?? (int) ($this->httpConfig['manifest_cache_max_age'] ?? 3600)),
             (bool) ($this->httpConfig['manifest_public_cache'] ?? true),
         );
 
@@ -101,7 +105,7 @@ final class PwaController extends AbstractController
 
         $this->applyCacheHeaders(
             $response,
-            (int) ($this->httpConfig['service_worker_cache_max_age'] ?? 0),
+            PwaSettings::clampMaxAge($this->configProvider?->serviceWorkerCacheMaxAge() ?? (int) ($this->httpConfig['service_worker_cache_max_age'] ?? 0)),
             false,
         );
 

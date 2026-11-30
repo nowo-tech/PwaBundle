@@ -146,3 +146,17 @@ browser_hint:
     banner: We herkennen deze browser niet — bekijk de gids om te zien of hij pushmeldingen ondersteunt.
     install: Zoek ‘App installeren’ of ‘Toevoegen aan startscherm’ in het browsermenu. Chromium-browsers (Chrome, Edge, Brave, Vivaldi…) ondersteunen dit meestal.
     push: Web Push vereist een recente browser met Push API en een service worker via HTTPS. Sta meldingen voor deze site toe via het slotje in de adresbalk of de site-instellingen van de browser.
+
+settings:
+    pwa:
+        label: "Progressive web-app"
+        intro: "Web Push-ondertekeningssleutels en HTTP-cacheduur. Lege velden gebruiken de applicatieconfiguratie. Een nieuw VAPID-sleutelpaar maakt alle bestaande push-abonnementen ongeldig: gebruikers moeten zich opnieuw abonneren."
+        vapid_public_key: "Publieke VAPID-sleutel"
+        vapid_public_key_help: "Publieke sleutel in URL-veilige base64. Wijzig deze alleen samen met de privésleutel."
+        vapid_private_key: "Privé VAPID-sleutel"
+        vapid_private_key_help: "Versleuteld. Een nieuw sleutelpaar maakt alle bestaande push-abonnementen ongeldig."
+        vapid_subject: "VAPID-subject"
+        vapid_subject_help: "mailto:-adres of https-URL die pushdiensten kunnen contacteren. Leeg: mailto:webmaster@localhost."
+        manifest_cache_max_age: "Cacheduur van het manifest (seconden)"
+        service_worker_cache_max_age: "Cacheduur van de service worker (seconden)"
+        cache_max_age_help: "0 schakelt caching uit (no-store)."

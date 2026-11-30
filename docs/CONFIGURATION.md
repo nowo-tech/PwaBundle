@@ -19,6 +19,11 @@ All options live under the `nowo_pwa` root key in `config/packages/nowo_pwa.yaml
 - [Install links](#install-links)
 - [Client script](#client-script)
 - [HTTP caching](#http-caching)
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
+  - [Settings table](#settings-table)
+  - [Sources: configuration, Instance Settings or your own provider](#sources-configuration-instance-settings-or-your-own-provider)
+  - [Validation and fail-closed behaviour](#validation-and-fail-closed-behaviour)
+  - [VAPID key rotation](#vapid-key-rotation)
 - [Brand (spec 220)](#brand-spec-220)
 - [Route targeting](#route-targeting)
 - [Routes & templates](#routes--templates)
@@ -415,6 +420,98 @@ nowo_pwa:
         service_worker_cache_max_age: 0
         manifest_public_cache: true
 ```
+
+## Runtime settings (REQ-RUNTIME-004)
+
+Since 1.18 the bundle reads its env-style settings through one port, `Nowo\PwaBundle\Settings\PwaConfigProviderInterface`
+(`vapid()`, `manifestCacheMaxAge()`, `serviceWorkerCacheMaxAge()`). It asks the port **on every use**: each push the
+sender signs, each manifest and service worker response. A value changed in the store therefore applies to the next
+request in every FrankenPHP worker, without a container rebuild or a restart (REQ-RUNTIME-002).
+
+```yaml
+nowo_pwa:
+    settings:
+        instance_settings: false   # true: the "pwa" Instance Settings section over this configuration
+```
+
+### Settings table
+
+The same list is available in code as `Nowo\PwaBundle\Settings\PwaSettings::settings()` (key, type, default, secret,
+env-only and the Instance Settings field), so a host can build a settings screen or seed a store generically. Keys are
+relative to `nowo_pwa`.
+
+| Key | Type | Default | Secret | Env-only | Instance Settings field |
+| --- | --- | --- | --- | --- | --- |
+| `web_push.vapid.public_key` | string | `''` | no | no | `pwa.vapid_public_key` |
+| `web_push.vapid.private_key` | string | `''` | **yes** | no | `pwa.vapid_private_key` (encrypted secret) |
+| `web_push.vapid.subject` | string | `''` (sent as `mailto:webmaster@localhost`) | no | no | `pwa.vapid_subject` |
+| `http.manifest_cache_max_age` | int | `3600` | no | no | `pwa.manifest_cache_max_age` |
+| `http.service_worker_cache_max_age` | int | `0` | no | no | `pwa.service_worker_cache_max_age` |
+| `settings.instance_settings` | bool | `false` | no | **yes** (selects the source; compile time) | — |
+| `web_push.enabled` | bool | `false` | no | **yes** (registers the sender; compile time) | — |
+| `web_push.allowed_endpoint_hosts` | list | FCM, Mozilla, Apple, WNS hosts | no | **yes** (anti-SSRF security control) | — |
+| `web_push.timeout` | float | `5.0` | no | **yes** (HTTP client wiring) | — |
+| `web_push.connect_timeout` | float | `3.0` | no | **yes** (HTTP client wiring; validated against `timeout` at compile time) | — |
+| `install_prompt.dismiss_key` | string | `nowo_pwa_install_dismissed` | no | **yes** (browser storage key rendered into the page) | — |
+| `install_prompt.dismiss_days` | int | `7` | no | **yes** (rendered into the client bootstrap) | — |
+| `install_prompt.never_dismiss_key` | string | `nowo_pwa_install_never` | no | **yes** (browser storage key rendered into the page) | — |
+
+Env-only keys stay in the bundle configuration / `.env`. No provider value is read for them, and the `pwa` Instance
+Settings section has no field for them. The other options of this page (manifest, meta, templates, routes, …) are
+application configuration, not env-style settings.
+
+### Sources: configuration, Instance Settings or your own provider
+
+- **Default (no opt-in)**: `FallbackPwaConfigProvider` serves the bundle configuration, usually `%env(VAPID_*)%`
+  placeholders. Behaviour is the same as before 1.18 for every valid configuration.
+- **Instance Settings** (`settings.instance_settings: true`, needs `nowo-tech/instance-settings-bundle`; the container
+  build fails with a clear message without it): `PwaConfigResolver` reads the `pwa` section and falls back to the
+  configuration for every field that is empty. The VAPID private key is an encrypted secret field. The key pair is read
+  as a **pair**: both keys from the section, or both from the configuration. With only one stored key Web Push stays
+  off (an error is logged that names the empty field). When the store cannot be read, Web Push stays off and the cache
+  lifetimes use the configuration. `nowo:instance-settings:seed-from-fallbacks` copies the configuration values into
+  the section once ("DB-only mode").
+- **Your own provider**: implement `PwaConfigProviderInterface` and alias it. Nothing else changes:
+
+```yaml
+# config/services.yaml
+services:
+    App\Pwa\VaultPwaConfigProvider: ~
+    Nowo\PwaBundle\Settings\PwaConfigProviderInterface: '@App\Pwa\VaultPwaConfigProvider'
+```
+
+Do not memoize values across requests in your provider (worker mode), or reset the memo per request.
+
+### Validation and fail-closed behaviour
+
+The bundle never trusts a provider. It validates and clamps every value it receives:
+
+- **VAPID keys**: the public key must decode (base64url or base64, no padding or canonical padding) to a 65-byte
+  uncompressed P-256 point, the private key to 32 bytes. Accepted keys are passed to minishlink/web-push, and returned
+  by `getPublicKey()`, in canonical unpadded base64url, so the library never rejects a key the bundle accepted. A
+  missing or invalid key fails closed: `WebPushSenderInterface::isConfigured()` is false, `getPublicKey()` is null (the
+  diagnostics panel does not subscribe browsers), and `send()` logs an error and throws before any request leaves.
+  Messages name the setting, never its value. The private key is never logged and is hidden from `var_dump()` / stack
+  traces.
+- **VAPID subject**: any non-empty value is accepted, as minishlink/web-push does (empty: `mailto:webmaster@localhost`).
+  A subject that is neither a `mailto:` address nor a URL still signs, and each send logs a warning without any key.
+- **Cache lifetimes**: clamped to `0 … 2147483647` seconds (RFC 9111 §1.2.2). `0` or less means
+  `no-store, no-cache, must-revalidate`.
+
+### VAPID key rotation
+
+A VAPID key pair is bound to every push subscription created with it: browsers subscribe with the public key, and push
+services reject messages signed by another key. A new key pair therefore **invalidates every existing subscription at
+once**. There is no overlap window: the bundle signs with one pair only, and keeping the old pair "for a while" would
+not make new subscriptions work. Rotate only when the private key leaked or must be replaced. Then:
+
+1. Generate a new pair, for example with `Minishlink\WebPush\VAPID::createVapidKeys()` (PHP) or `npx web-push generate-vapid-keys`.
+2. Store **both** keys together (`.env` or the `pwa` Instance Settings section). Never change one key alone.
+3. Delete or mark stale every stored push subscription. Sends to old subscriptions fail with `401`/`403`, or `404`/`410`
+   (reported as expired), so you can also drop them as the push services reject them.
+4. Make clients subscribe again. Pages that render the push diagnostics panel get the new public key on their next
+   load. Your own subscribe code must call `pushManager.subscribe()` again with the new key; unsubscribe the old
+   subscription first if the browser still holds it.
 
 ## Brand (spec 220)
 

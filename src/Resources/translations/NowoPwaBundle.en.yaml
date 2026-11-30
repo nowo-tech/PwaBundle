@@ -146,3 +146,17 @@ browser_hint:
     banner: We do not recognise this browser — check the guide to see whether it supports push notifications.
     install: Look for “Install app” or “Add to Home screen” in the browser menu. Chromium-based browsers (Chrome, Edge, Brave, Vivaldi…) usually support it.
     push: Web Push needs a recent browser with the Push API and a service worker over HTTPS. Allow notifications for this site from the address bar padlock or the browser site settings.
+
+settings:
+    pwa:
+        label: "Progressive Web App"
+        intro: "Web Push signing keys and HTTP cache lifetimes. Empty fields use the application configuration. A new VAPID key pair invalidates every existing push subscription: users must subscribe again."
+        vapid_public_key: "VAPID public key"
+        vapid_public_key_help: "URL-safe base64 public key. Change it only together with the private key."
+        vapid_private_key: "VAPID private key"
+        vapid_private_key_help: "Encrypted. A new key pair invalidates every existing push subscription."
+        vapid_subject: "VAPID subject"
+        vapid_subject_help: "mailto: address or https URL the push services can contact. Empty: mailto:webmaster@localhost."
+        manifest_cache_max_age: "Manifest cache lifetime (seconds)"
+        service_worker_cache_max_age: "Service worker cache lifetime (seconds)"
+        cache_max_age_help: "0 disables caching (no-store)."

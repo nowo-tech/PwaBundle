@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nowo\PwaBundle\Tests\Unit\Twig;
 
+use Nowo\PwaBundle\Tests\Support\TestVapidKeys;
 use Nowo\PwaBundle\Twig\PwaWebPushTwigExtension;
 use Nowo\PwaBundle\WebPush\MinishlinkWebPushSender;
 use PHPUnit\Framework\TestCase;
@@ -15,7 +16,7 @@ final class PwaWebPushTwigExtensionTest extends TestCase
 {
     public function testDisabledByDefault(): void
     {
-        $extension = new PwaWebPushTwigExtension($this->config(false, false), $this->createMock(UrlGeneratorInterface::class), new MinishlinkWebPushSender('pub', 'priv'));
+        $extension = new PwaWebPushTwigExtension($this->config(false, false), $this->createMock(UrlGeneratorInterface::class), new MinishlinkWebPushSender(TestVapidKeys::pair()['publicKey'], TestVapidKeys::pair()['privateKey']));
 
         self::assertSame('nowo_pwa_web_push', $extension->getFunctions()[0]->getName());
         self::assertSame([
@@ -43,18 +44,18 @@ final class PwaWebPushTwigExtensionTest extends TestCase
         $csrf = $this->createMock(CsrfTokenManagerInterface::class);
         $csrf->method('getToken')->with('nowo_pwa_push')->willReturn(new CsrfToken('nowo_pwa_push', 'tok'));
 
-        $data = (new PwaWebPushTwigExtension($this->config(true, true), $urlGenerator, new MinishlinkWebPushSender('pub', 'priv'), $csrf))->webPush();
+        $data = (new PwaWebPushTwigExtension($this->config(true, true), $urlGenerator, new MinishlinkWebPushSender(TestVapidKeys::pair()['publicKey'], TestVapidKeys::pair()['privateKey']), $csrf))->webPush();
 
         self::assertTrue($data['enabled']);
         self::assertTrue($data['configured']);
-        self::assertSame('pub', $data['vapid_public_key']);
+        self::assertSame(TestVapidKeys::pair()['publicKey'], $data['vapid_public_key']);
         self::assertSame('/pwa/push/test', $data['test_url']);
         self::assertSame('tok', $data['csrf_token']);
     }
 
     public function testNoTestEndpointOrCsrfManager(): void
     {
-        $sender = new MinishlinkWebPushSender('pub', '');
+        $sender = new MinishlinkWebPushSender(TestVapidKeys::pair()['publicKey'], '');
 
         $withoutTest = (new PwaWebPushTwigExtension($this->config(true, false), $this->createMock(UrlGeneratorInterface::class), $sender))->webPush();
         self::assertTrue($withoutTest['enabled']);

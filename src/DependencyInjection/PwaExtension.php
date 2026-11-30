@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Nowo\PwaBundle\DependencyInjection;
 
 use Nowo\Brand\Contract\BrandProviderInterface;
+use Nowo\InstanceSettingsBundle\Settings\InstanceSettingsInterface;
 use Nowo\PwaBundle\Brand\BrandManifestOverlayProvider;
 use Nowo\PwaBundle\Brand\PwaBrand;
 use Nowo\PwaBundle\Controller\PushTestController;
 use Nowo\PwaBundle\Service\ManifestOverlayProviderInterface;
+use Nowo\PwaBundle\Settings\FallbackPwaConfigProvider;
+use Nowo\PwaBundle\Settings\PwaConfigProviderInterface;
+use Nowo\PwaBundle\Settings\PwaConfigResolver;
+use Nowo\PwaBundle\Settings\PwaSettingsSection;
 use Nowo\PwaBundle\WebPush\MinishlinkWebPushSender;
 use Nowo\PwaBundle\WebPush\PushRecipientSubscriptionProviderInterface;
 use Nowo\PwaBundle\WebPush\WebPushEndpointGuard;
@@ -19,6 +24,7 @@ use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use RuntimeException;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -38,6 +44,9 @@ use function sprintf;
  */
 final class PwaExtension extends Extension implements PrependExtensionInterface
 {
+    /** Tag of Instance Settings sections (NowoInstanceSettingsBundle::SECTION_TAG; a literal so the bundle stays optional). */
+    public const INSTANCE_SETTINGS_SECTION_TAG = 'nowo_instance_settings.section';
+
     public function __construct(
         private readonly ?WebPushRequirements $webPushRequirements = null,
     ) {
@@ -95,6 +104,7 @@ final class PwaExtension extends Extension implements PrependExtensionInterface
         $loader->load('services.yaml');
 
         $this->registerBrand($container, $config['brand']);
+        $this->registerConfigProvider($container, $webPush['vapid'], $config['http'], (bool) $config['settings']['instance_settings']);
 
         if ($webPush['enabled']) {
             $this->registerWebPush($container, $webPush, $testEnabled, $config['service_worker']);
@@ -103,6 +113,58 @@ final class PwaExtension extends Extension implements PrependExtensionInterface
         if ($container->hasParameter('kernel.debug') && $container->getParameter('kernel.debug')) {
             $loader->load('data_collector.yaml');
         }
+    }
+
+    /**
+     * 1.18 (REQ-RUNTIME-004): the runtime settings port. The default is the bundle configuration; with
+     * `settings.instance_settings: true` the `pwa` Instance Settings section over it. A host alias wins (its services
+     * load after this extension).
+     *
+     * @param array{public_key: string, private_key: string, subject: string} $vapid
+     * @param array<string, mixed> $http
+     */
+    private function registerConfigProvider(ContainerBuilder $container, array $vapid, array $http, bool $instanceSettings): void
+    {
+        $container->register(FallbackPwaConfigProvider::class, FallbackPwaConfigProvider::class)
+            ->setArguments([
+                '$vapidPublicKey'           => $vapid['public_key'],
+                '$vapidPrivateKey'          => $vapid['private_key'],
+                '$vapidSubject'             => $vapid['subject'],
+                '$manifestCacheMaxAge'      => $http['manifest_cache_max_age'],
+                '$serviceWorkerCacheMaxAge' => $http['service_worker_cache_max_age'],
+            ]);
+
+        if (!$instanceSettings) {
+            $container->setAlias(PwaConfigProviderInterface::class, FallbackPwaConfigProvider::class)->setPublic(true);
+
+            return;
+        }
+
+        if (!$this->hasInstanceSettings($container)) {
+            throw new InvalidConfigurationException('nowo_pwa.settings.instance_settings: true requires nowo-tech/instance-settings-bundle (NowoInstanceSettingsBundle registered).');
+        }
+
+        $container->register(PwaConfigResolver::class, PwaConfigResolver::class)
+            ->setArguments([
+                '$settings' => new Reference(InstanceSettingsInterface::class),
+                '$fallback' => new Reference(FallbackPwaConfigProvider::class),
+                '$logger'   => new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            ]);
+        $container->setAlias(PwaConfigProviderInterface::class, PwaConfigResolver::class)->setPublic(true);
+
+        $container->register(PwaSettingsSection::class, PwaSettingsSection::class)
+            ->setArguments(['$fallbacks' => new Reference(FallbackPwaConfigProvider::class)])
+            ->addTag(self::INSTANCE_SETTINGS_SECTION_TAG);
+    }
+
+    /**
+     * NowoInstanceSettingsBundle is registered (or its extension is loaded).
+     */
+    private function hasInstanceSettings(ContainerBuilder $container): bool
+    {
+        $bundles = $container->hasParameter('kernel.bundles') ? $container->getParameter('kernel.bundles') : [];
+
+        return (is_array($bundles) && isset($bundles['NowoInstanceSettingsBundle'])) || $container->hasExtension('nowo_instance_settings');
     }
 
     /**
@@ -152,15 +214,14 @@ final class PwaExtension extends Extension implements PrependExtensionInterface
 
         $container->register(MinishlinkWebPushSender::class, MinishlinkWebPushSender::class)
             ->setArguments([
-                '$publicKey'         => $webPush['vapid']['public_key'],
-                '$privateKey'        => $webPush['vapid']['private_key'],
-                '$subject'           => $webPush['vapid']['subject'],
                 '$endpointGuard'     => new Reference(WebPushEndpointGuard::class),
                 '$httpClient'        => new Reference(ClientInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
                 '$requestFactory'    => new Reference(RequestFactoryInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
                 '$streamFactory'     => new Reference(StreamFactoryInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
                 '$logger'            => new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
                 '$httpClientFactory' => new Reference(WebPushHttpClientFactory::class),
+                // 1.18: VAPID credentials resolved per send through the settings port (REQ-RUNTIME-004).
+                '$configProvider' => new Reference(PwaConfigProviderInterface::class),
             ]);
         $container->setAlias(WebPushSenderInterface::class, MinishlinkWebPushSender::class)->setPublic(true);
 

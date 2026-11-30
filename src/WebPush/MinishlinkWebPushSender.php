@@ -7,6 +7,9 @@ namespace Nowo\PwaBundle\WebPush;
 use Http\Discovery\Exception as DiscoveryException;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
+use Nowo\PwaBundle\Settings\FallbackPwaConfigProvider;
+use Nowo\PwaBundle\Settings\PwaConfigProviderInterface;
+use Nowo\PwaBundle\Settings\VapidCredentials;
 use Nowo\PwaBundle\WebPush\Exception\WebPushDependencyException;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -23,16 +26,29 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
  * PSR services are injected when the host container provides them and auto-discovered otherwise.
  * Every delivery runs with the bundle connect/total deadlines resolved by {@see WebPushHttpClientFactory}
  * (nowo_pwa.web_push.connect_timeout / timeout, REQ-RUNTIME-001).
+ *
+ * Since 1.18 the VAPID credentials come from {@see PwaConfigProviderInterface}, asked on every call (REQ-RUNTIME-004):
+ * a key pair changed in the store signs the next push without a container rebuild. Missing or invalid credentials fail
+ * closed: {@see isConfigured()} is false and {@see send()} logs why and throws before any request; the private key is
+ * never logged. The string arguments remain for direct construction (they feed a {@see FallbackPwaConfigProvider}).
  */
 final readonly class MinishlinkWebPushSender implements WebPushSenderInterface
 {
-    public const DEFAULT_SUBJECT = 'mailto:webmaster@localhost';
+    public const DEFAULT_SUBJECT = VapidCredentials::DEFAULT_SUBJECT;
 
+    private PwaConfigProviderInterface $config;
+
+    /**
+     * @param string $publicKey VAPID public key used when no $configProvider is given
+     * @param string $privateKey VAPID private key used when no $configProvider is given (secret)
+     * @param string $subject VAPID subject used when no $configProvider is given
+     * @param PwaConfigProviderInterface|null $configProvider runtime source of the VAPID credentials (1.18)
+     */
     public function __construct(
-        private string $publicKey,
+        string $publicKey = '',
         #[SensitiveParameter]
-        private string $privateKey,
-        private string $subject = '',
+        string $privateKey = '',
+        string $subject = '',
         private WebPushEndpointGuard $endpointGuard = new WebPushEndpointGuard(),
         private ?ClientInterface $httpClient = null,
         private ?RequestFactoryInterface $requestFactory = null,
@@ -40,28 +56,42 @@ final readonly class MinishlinkWebPushSender implements WebPushSenderInterface
         private WebPushRequirements $requirements = new WebPushRequirements(),
         private ?LoggerInterface $logger = null,
         private WebPushHttpClientFactory $httpClientFactory = new WebPushHttpClientFactory(),
+        ?PwaConfigProviderInterface $configProvider = null,
     ) {
+        $this->config = $configProvider ?? new FallbackPwaConfigProvider($publicKey, $privateKey, $subject);
     }
 
     public function isConfigured(): bool
     {
-        return $this->publicKey !== '' && $this->privateKey !== '';
+        return $this->config->vapid()->isValid();
     }
 
     public function getPublicKey(): ?string
     {
-        return $this->isConfigured() ? $this->publicKey : null;
+        $vapid = $this->config->vapid();
+
+        return $vapid->isValid() ? $vapid->normalizedPublicKey() : null;
     }
 
     public function send(PushSubscriptionData $subscription, string $payload, array $options = []): WebPushDeliveryReport
     {
-        if (!$this->isConfigured()) {
-            throw new RuntimeException('Web Push VAPID keys are not configured (nowo_pwa.web_push.vapid.public_key / private_key).');
+        // One read per send: the pair that is validated is the pair that signs.
+        $vapid = $this->config->vapid();
+        $error = $vapid->validationError();
+        if ($error !== null) {
+            // Fail closed: no request leaves; the message names the setting, never a key.
+            $this->logger?->error('PwaBundle: Web Push not sent. {reason}', ['reason' => $error]);
+
+            throw new RuntimeException($error);
+        }
+        $subjectWarning = $vapid->subjectWarning();
+        if ($subjectWarning !== null) {
+            $this->logger?->warning('PwaBundle: {warning}', ['warning' => $subjectWarning]);
         }
 
         $this->endpointGuard->assertSafeEndpoint($subscription->endpoint);
 
-        $client = $this->createClient();
+        $client = $this->createClient($vapid);
 
         try {
             $report = $client->sendOneNotification(
@@ -93,7 +123,7 @@ final readonly class MinishlinkWebPushSender implements WebPushSenderInterface
     /**
      * @throws WebPushDependencyException
      */
-    private function createClient(): WebPush
+    private function createClient(VapidCredentials $vapid): WebPush
     {
         $this->requirements->assertLibraryInstalled();
 
@@ -101,9 +131,10 @@ final readonly class MinishlinkWebPushSender implements WebPushSenderInterface
             return new WebPush(
                 [
                     'VAPID' => [
-                        'subject'    => $this->subject !== '' ? $this->subject : self::DEFAULT_SUBJECT,
-                        'publicKey'  => $this->publicKey,
-                        'privateKey' => $this->privateKey,
+                        'subject' => $vapid->effectiveSubject(),
+                        // Canonical base64url: every key VapidCredentials accepts is accepted by the library.
+                        'publicKey'  => $vapid->normalizedPublicKey(),
+                        'privateKey' => $vapid->normalizedPrivateKey(),
                     ],
                 ],
                 [],

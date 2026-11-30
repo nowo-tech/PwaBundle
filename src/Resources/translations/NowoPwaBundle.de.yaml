@@ -146,3 +146,17 @@ browser_hint:
     banner: Wir erkennen diesen Browser nicht – prüfe in der Anleitung, ob er Push-Benachrichtigungen unterstützt.
     install: Suche im Browsermenü nach „App installieren“ oder „Zum Startbildschirm hinzufügen“. Chromium-basierte Browser (Chrome, Edge, Brave, Vivaldi…) unterstützen das meist.
     push: Web Push braucht einen aktuellen Browser mit Push API und Service Worker über HTTPS. Erlaube Benachrichtigungen für diese Website über das Schloss in der Adressleiste oder die Website-Einstellungen des Browsers.
+
+settings:
+    pwa:
+        label: "Progressive Web App"
+        intro: "Web-Push-Signaturschlüssel und HTTP-Cache-Dauer. Leere Felder verwenden die Anwendungskonfiguration. Ein neues VAPID-Schlüsselpaar macht alle bestehenden Push-Abonnements ungültig: Nutzer müssen sich erneut anmelden."
+        vapid_public_key: "Öffentlicher VAPID-Schlüssel"
+        vapid_public_key_help: "Öffentlicher Schlüssel in URL-sicherem Base64. Nur zusammen mit dem privaten Schlüssel ändern."
+        vapid_private_key: "Privater VAPID-Schlüssel"
+        vapid_private_key_help: "Verschlüsselt. Ein neues Schlüsselpaar macht alle bestehenden Push-Abonnements ungültig."
+        vapid_subject: "VAPID-Subject"
+        vapid_subject_help: "mailto:-Adresse oder https-URL, die Push-Dienste kontaktieren können. Leer: mailto:webmaster@localhost."
+        manifest_cache_max_age: "Cache-Dauer des Manifests (Sekunden)"
+        service_worker_cache_max_age: "Cache-Dauer des Service Workers (Sekunden)"
+        cache_max_age_help: "0 deaktiviert das Caching (no-store)."

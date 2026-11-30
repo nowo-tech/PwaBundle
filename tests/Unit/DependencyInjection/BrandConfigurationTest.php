@@ -11,6 +11,7 @@ use Nowo\PwaBundle\Controller\PwaController;
 use Nowo\PwaBundle\DependencyInjection\Configuration;
 use Nowo\PwaBundle\DependencyInjection\PwaExtension;
 use Nowo\PwaBundle\Service\ManifestOverlayProviderInterface;
+use Nowo\PwaBundle\Settings\FallbackPwaConfigProvider;
 use Nowo\PwaBundle\Tests\Support\BrandFixtures;
 use Nowo\PwaBundle\Twig\PwaTwigExtension;
 use PHPUnit\Framework\TestCase;
@@ -142,7 +143,7 @@ final class BrandConfigurationTest extends TestCase
     {
         // Keep only the brand services: the rest of the bundle needs Twig, the router and the request stack.
         foreach ($container->getDefinitions() as $id => $definition) {
-            if (!in_array($id, [PwaBrand::class, BrandProviderInterface::class, 'service_container'], true)) {
+            if (!in_array($id, [PwaBrand::class, BrandProviderInterface::class, FallbackPwaConfigProvider::class, 'service_container'], true)) {
                 $container->removeDefinition($id);
             }
         }

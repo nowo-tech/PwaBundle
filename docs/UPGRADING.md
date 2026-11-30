@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.18.0](#to-1180)
 - [To 1.17.1](#to-1171)
 - [To 1.17.0](#to-1170)
 - [To 1.16.0](#to-1160)
@@ -58,6 +59,45 @@
   - [Twig-CS-Fixer (maintainers)](#twig-cs-fixer-maintainers)
 
 ## Unreleased
+
+## To 1.18.0
+
+From **1.17.x**:
+
+```bash
+composer update nowo-tech/pwa-bundle
+```
+
+No configuration change is required. With valid VAPID keys in `.env` / the bundle configuration nothing changes.
+
+- **Invalid VAPID keys now fail closed.** A public key that is not a 65-byte P-256 point, or a private key that is not
+  32 bytes (or either one not decodable as base64url / base64 with canonical padding), makes
+  `WebPushSenderInterface::isConfigured()` return false and `getPublicKey()` null; `send()` logs an error and throws.
+  Before 1.18 such keys counted as configured and every send failed inside the library. Check the log for
+  `PwaBundle: Web Push not sent.` after the update.
+- **The subject is not stricter.** Any non-empty subject is accepted, as before. A subject that is neither `mailto:`
+  nor a URL (e.g. `admin@example.com`) still signs, but each send logs a warning: prefer `mailto:admin@example.com`.
+- **`getPublicKey()` returns canonical base64url** (URL-safe alphabet, no padding). It is the same key; only a key
+  configured in standard base64 or with padding is now returned in that form.
+- **Cache lifetimes** above `2147483647` seconds are clamped to it.
+- **Serving the settings from the database (optional).** Install `nowo-tech/instance-settings-bundle` (^1.25) and set:
+
+  ```yaml
+  nowo_pwa:
+      settings:
+          instance_settings: true
+  ```
+
+  Then run `bin/console nowo:instance-settings:seed-from-fallbacks` once if you want the `.env` values copied into the
+  `pwa` section. Store **both** VAPID keys together: a half-stored pair switches Web Push off. Without the bundle the
+  container build fails with a clear message.
+- **Your own provider.** Implement `Nowo\PwaBundle\Settings\PwaConfigProviderInterface` and alias it in your services
+  (see [USAGE](USAGE.md#runtime-settings-from-env-or-the-database)). Read values per call; do not cache them across
+  requests.
+- **Constructing `MinishlinkWebPushSender` yourself** keeps working: the key arguments are now optional, and a new last
+  argument `configProvider:` takes a provider instead.
+- **Rotating VAPID keys** invalidates every existing subscription (no overlap window): see
+  [VAPID key rotation](CONFIGURATION.md#vapid-key-rotation).
 
 ## To 1.17.1
 
