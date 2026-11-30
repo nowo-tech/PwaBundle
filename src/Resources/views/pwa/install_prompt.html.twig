@@ -68,7 +68,7 @@
             {% block pwa_install_mark %}
                 {% if mark_template %}
                     <div class="{{ bem }}__brand">
-                        <span class="{{ bem }}__mark" aria-hidden="true">{% include mark_template %}</span>
+                        <span class="{{ bem }}__mark" aria-hidden="true">{{ include(mark_template) }}</span>
                     </div>
                 {% elseif mark_asset %}
                     <div class="{{ bem }}__brand">
