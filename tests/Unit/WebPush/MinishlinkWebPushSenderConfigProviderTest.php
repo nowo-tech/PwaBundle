@@ -56,6 +56,37 @@ final class MinishlinkWebPushSenderConfigProviderTest extends TestCase
         self::assertStringContainsString('k=' . $second['publicKey'], $client->requests[1]->getHeaderLine('Authorization'));
     }
 
+    public function testBareEmailSubjectStillSignsWithAWarningThatHasNoKey(): void
+    {
+        $pair     = TestVapidKeys::pair();
+        $provider = new MutablePwaConfigProvider(vapid: new VapidCredentials($pair['publicKey'], $pair['privateKey'], 'admin@example.com'));
+        $client   = $this->client();
+        $logger   = new RecordingLogger();
+        $sender   = $this->sender($provider, $client, $logger);
+
+        self::assertTrue($sender->isConfigured());
+        self::assertTrue($sender->send($this->subscription(), '{}')->success);
+
+        self::assertCount(1, $client->requests);
+        self::assertStringContainsString('k=' . $pair['publicKey'], $client->requests[0]->getHeaderLine('Authorization'));
+        self::assertSame('warning', $logger->records[0]['level']);
+        self::assertStringContainsString('neither a mailto: address nor a URL', $logger->dump());
+        self::assertStringNotContainsString($pair['privateKey'], $logger->dump());
+    }
+
+    public function testStandardBase64KeysAreSentNormalized(): void
+    {
+        $pair     = TestVapidKeys::pair();
+        $standard = static fn (string $key): string => strtr($key, '-_', '+/') . '=';
+        $provider = new MutablePwaConfigProvider(vapid: new VapidCredentials($standard($pair['publicKey']), $standard($pair['privateKey'])));
+        $client   = $this->client();
+        $sender   = $this->sender($provider, $client, new RecordingLogger());
+
+        self::assertSame($pair['publicKey'], $sender->getPublicKey());
+        $sender->send($this->subscription(), '{}');
+        self::assertStringContainsString('k=' . $pair['publicKey'], $client->requests[0]->getHeaderLine('Authorization'));
+    }
+
     public function testInvalidKeyFailsClosedWithALoggedErrorThatNeverContainsTheKey(): void
     {
         $pair     = TestVapidKeys::pair();

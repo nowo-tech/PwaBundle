@@ -63,10 +63,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Every VAPID value is validated before use (public key 65-byte P-256 point, private key 32 bytes, subject `mailto:` or
-  URL, the rules minishlink/web-push applies). Invalid or missing keys fail closed: `isConfigured()` false,
-  `getPublicKey()` null, and `send()` logs an error naming the setting (never the key) and throws before any request.
-  Before, a malformed non-empty key counted as configured and failed inside the library.
+- Every VAPID key is validated before use: the public key must be a 65-byte P-256 point and the private key 32 bytes,
+  in base64url or base64 without padding or with canonical padding. Invalid or missing keys fail closed:
+  `isConfigured()` false, `getPublicKey()` null, and `send()` logs an error naming the setting (never the key) and
+  throws before any request. Before, a malformed non-empty key counted as configured and failed inside the library.
+  Accepted keys are handed to minishlink/web-push (and returned by `getPublicKey()`) in canonical unpadded base64url,
+  so the library never rejects a key the bundle accepted.
+- Any non-empty VAPID subject is still accepted, as minishlink/web-push does. A subject that is neither `mailto:` nor a
+  URL (e.g. a bare `admin@example.com`) still signs, and each send logs a warning (without any key).
 - Cache lifetimes are clamped to `0 … 2147483647` seconds.
 - `MinishlinkWebPushSender`: the key arguments are optional and a new last argument `$configProvider` takes the port.
 - Dependencies: `nowo-tech/ui-kit-bundle` 2.79, `twig/extra-bundle` 3.31, `friendsofphp/php-cs-fixer` 3.95.32,

@@ -70,7 +70,7 @@ final readonly class MinishlinkWebPushSender implements WebPushSenderInterface
     {
         $vapid = $this->config->vapid();
 
-        return $vapid->isValid() ? $vapid->publicKey : null;
+        return $vapid->isValid() ? $vapid->normalizedPublicKey() : null;
     }
 
     public function send(PushSubscriptionData $subscription, string $payload, array $options = []): WebPushDeliveryReport
@@ -83,6 +83,10 @@ final readonly class MinishlinkWebPushSender implements WebPushSenderInterface
             $this->logger?->error('PwaBundle: Web Push not sent. {reason}', ['reason' => $error]);
 
             throw new RuntimeException($error);
+        }
+        $subjectWarning = $vapid->subjectWarning();
+        if ($subjectWarning !== null) {
+            $this->logger?->warning('PwaBundle: {warning}', ['warning' => $subjectWarning]);
         }
 
         $this->endpointGuard->assertSafeEndpoint($subscription->endpoint);
@@ -127,9 +131,10 @@ final readonly class MinishlinkWebPushSender implements WebPushSenderInterface
             return new WebPush(
                 [
                     'VAPID' => [
-                        'subject'    => $vapid->effectiveSubject(),
-                        'publicKey'  => $vapid->publicKey,
-                        'privateKey' => $vapid->privateKey(),
+                        'subject' => $vapid->effectiveSubject(),
+                        // Canonical base64url: every key VapidCredentials accepts is accepted by the library.
+                        'publicKey'  => $vapid->normalizedPublicKey(),
+                        'privateKey' => $vapid->normalizedPrivateKey(),
                     ],
                 ],
                 [],

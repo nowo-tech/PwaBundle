@@ -7,6 +7,7 @@ namespace Nowo\PwaBundle\Settings;
 use SensitiveParameter;
 
 use function base64_decode;
+use function base64_encode;
 use function filter_var;
 use function preg_match;
 use function rtrim;
@@ -23,9 +24,11 @@ use const STR_PAD_RIGHT;
  * VAPID key pair and subject served by {@see PwaConfigProviderInterface::vapid()} (1.18).
  *
  * The private key is a secret: it is never part of {@see self::validationError()} messages, of `var_dump()` /
- * `print_r()` output ({@see self::__debugInfo()}) or of stack traces (`#[SensitiveParameter]`). Validation mirrors what
- * minishlink/web-push accepts (URL-safe or standard base64, with or without padding; subject `mailto:` or a URL), so a
- * key pair that signed pushes before 1.18 is still valid.
+ * `print_r()` output ({@see self::__debugInfo()}) or of stack traces (`#[SensitiveParameter]`). Keys are accepted in
+ * URL-safe or standard base64, without padding or with canonical padding, and are handed to minishlink/web-push in
+ * canonical unpadded base64url ({@see self::normalizedPublicKey()} / {@see self::normalizedPrivateKey()}), so every key
+ * accepted here is accepted by the library. Any non-empty subject is accepted, as minishlink/web-push does;
+ * {@see self::subjectWarning()} flags one that is neither `mailto:` nor a URL.
  */
 final readonly class VapidCredentials
 {
@@ -89,18 +92,44 @@ final readonly class VapidCredentials
             return 'Web Push VAPID keys are not configured (nowo_pwa.web_push.vapid.public_key / private_key).';
         }
         $public = $this->decode($this->publicKey);
-        if ($public === null || strlen($public) !== self::PUBLIC_KEY_BYTES || $public[0] !== "\x04") {
+        if (strlen($public) !== self::PUBLIC_KEY_BYTES || $public[0] !== "\x04") {
             return 'Web Push VAPID public key is invalid (expected a base64url uncompressed P-256 key of 65 bytes).';
         }
-        $private = $this->decode($this->privateKey);
-        if ($private === null || strlen($private) !== self::PRIVATE_KEY_BYTES) {
+        if (strlen($this->decode($this->privateKey)) !== self::PRIVATE_KEY_BYTES) {
             return 'Web Push VAPID private key is invalid (expected a base64url P-256 key of 32 bytes).';
-        }
-        if ($this->subject !== '' && !str_starts_with($this->subject, 'mailto:') && filter_var($this->subject, FILTER_VALIDATE_URL) === false) {
-            return 'Web Push VAPID subject is invalid (expected a mailto: address or a URL).';
         }
 
         return null;
+    }
+
+    /**
+     * Null when the subject is empty (default used), a `mailto:` address or a URL; otherwise a warning (push services
+     * may reject such a contact, but minishlink/web-push signs with any non-empty subject, as before 1.18). Never
+     * contains a key.
+     */
+    public function subjectWarning(): ?string
+    {
+        if ($this->subject === '' || str_starts_with($this->subject, 'mailto:') || filter_var($this->subject, FILTER_VALIDATE_URL) !== false) {
+            return null;
+        }
+
+        return 'Web Push VAPID subject is neither a mailto: address nor a URL; push services may reject it (nowo_pwa.web_push.vapid.subject).';
+    }
+
+    /**
+     * The public key in canonical unpadded base64url ('' when it does not decode). Use it only when valid.
+     */
+    public function normalizedPublicKey(): string
+    {
+        return $this->encode($this->decode($this->publicKey));
+    }
+
+    /**
+     * The private key in canonical unpadded base64url ('' when it does not decode; secret: never log it).
+     */
+    public function normalizedPrivateKey(): string
+    {
+        return $this->encode($this->decode($this->privateKey));
     }
 
     /**
@@ -125,16 +154,27 @@ final readonly class VapidCredentials
         ];
     }
 
-    /** Strict base64 / base64url decode, padding optional; null when the value is not base64. */
-    private function decode(string $value): ?string
+    /**
+     * Strict base64 / base64url decode: alphabet `A-Z a-z 0-9 + / - _`, no padding or canonical padding (total length a
+     * multiple of 4, at most two `=`). '' when the value is not such base64 (fails the caller's length checks).
+     */
+    private function decode(string $value): string
     {
-        $value = strtr(rtrim($value, '='), '-_', '+/');
-        if (preg_match('#^[A-Za-z0-9+/]+$#', $value) !== 1 || strlen($value) % 4 === 1) {
-            return null;
+        if (preg_match('#^[A-Za-z0-9+/_-]+(={0,2})$#', $value, $match) !== 1) {
+            return '';
         }
         $length = strlen($value);
+        if ($match[1] !== '' ? $length % 4 !== 0 : $length % 4 === 1) {
+            return '';
+        }
+        $value = strtr(rtrim($value, '='), '-_', '+/');
 
-        // Strict mode on the padded alphabet-checked value; a false result fails the length checks of the caller.
-        return (string) base64_decode(str_pad($value, $length + (4 - $length % 4) % 4, '=', STR_PAD_RIGHT), true);
+        return (string) base64_decode(str_pad($value, strlen($value) + (4 - strlen($value) % 4) % 4, '=', STR_PAD_RIGHT), true);
+    }
+
+    /** Canonical unpadded base64url. */
+    private function encode(string $bytes): string
+    {
+        return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
     }
 }

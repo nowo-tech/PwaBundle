@@ -486,12 +486,15 @@ Do not memoize values across requests in your provider (worker mode), or reset t
 
 The bundle never trusts a provider. It validates and clamps every value it receives:
 
-- **VAPID keys**: the public key must decode (base64url or base64, padding optional) to a 65-byte uncompressed P-256
-  point, the private key to 32 bytes. The subject must be a `mailto:` address or a URL, or empty. These are the rules
-  minishlink/web-push applies, so a key pair that worked before 1.18 is still valid. A missing or invalid value fails
-  closed: `WebPushSenderInterface::isConfigured()` is false, `getPublicKey()` is null (the diagnostics panel does not
-  subscribe browsers), and `send()` logs an error and throws before any request leaves. Messages name the setting,
-  never its value. The private key is never logged and is hidden from `var_dump()` / stack traces.
+- **VAPID keys**: the public key must decode (base64url or base64, no padding or canonical padding) to a 65-byte
+  uncompressed P-256 point, the private key to 32 bytes. Accepted keys are passed to minishlink/web-push, and returned
+  by `getPublicKey()`, in canonical unpadded base64url, so the library never rejects a key the bundle accepted. A
+  missing or invalid key fails closed: `WebPushSenderInterface::isConfigured()` is false, `getPublicKey()` is null (the
+  diagnostics panel does not subscribe browsers), and `send()` logs an error and throws before any request leaves.
+  Messages name the setting, never its value. The private key is never logged and is hidden from `var_dump()` / stack
+  traces.
+- **VAPID subject**: any non-empty value is accepted, as minishlink/web-push does (empty: `mailto:webmaster@localhost`).
+  A subject that is neither a `mailto:` address nor a URL still signs, and each send logs a warning without any key.
 - **Cache lifetimes**: clamped to `0 … 2147483647` seconds (RFC 9111 §1.2.2). `0` or less means
   `no-store, no-cache, must-revalidate`.
 

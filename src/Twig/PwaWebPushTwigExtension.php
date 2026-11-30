@@ -40,11 +40,13 @@ final class PwaWebPushTwigExtension extends AbstractExtension
     {
         $sender      = $this->config['enabled'] ? $this->sender : null;
         $testEnabled = $sender instanceof WebPushSenderInterface && $this->config['test_enabled'];
+        // One read of the settings port per render (1.18): the key is null exactly when the sender is not configured.
+        $publicKey = $sender?->getPublicKey();
 
         return [
             'enabled'          => $sender instanceof WebPushSenderInterface,
-            'configured'       => $sender?->isConfigured() ?? false,
-            'vapid_public_key' => $sender?->getPublicKey(),
+            'configured'       => $publicKey !== null,
+            'vapid_public_key' => $publicKey,
             'test_url'         => $testEnabled ? $this->urlGenerator->generate($this->config['test_route']) : null,
             'csrf_token_id'    => $this->config['csrf_token_id'],
             'csrf_token'       => $testEnabled && $this->csrfTokenManager instanceof CsrfTokenManagerInterface

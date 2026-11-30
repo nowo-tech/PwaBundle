@@ -38,6 +38,32 @@ final class VapidCredentialsTest extends TestCase
         self::assertTrue((new VapidCredentials($standard($pair['publicKey']), $standard($pair['privateKey']), 'https://example.com/contact'))->isValid());
     }
 
+    public function testAnyNonEmptySubjectIsAcceptedLikeMinishlinkWithAWarningWhenNotMailtoOrUrl(): void
+    {
+        $pair = TestVapidKeys::pair();
+
+        $bare = new VapidCredentials($pair['publicKey'], $pair['privateKey'], 'admin@example.com');
+        self::assertTrue($bare->isValid());
+        self::assertSame('admin@example.com', $bare->effectiveSubject());
+        self::assertStringContainsString('neither a mailto: address nor a URL', (string) $bare->subjectWarning());
+        self::assertStringNotContainsString($pair['privateKey'], (string) $bare->subjectWarning());
+
+        self::assertNull((new VapidCredentials($pair['publicKey'], $pair['privateKey']))->subjectWarning());
+        self::assertNull((new VapidCredentials($pair['publicKey'], $pair['privateKey'], 'mailto:ops@example.com'))->subjectWarning());
+        self::assertNull((new VapidCredentials($pair['publicKey'], $pair['privateKey'], 'https://example.com/contact'))->subjectWarning());
+    }
+
+    public function testNormalizedKeysAreCanonicalBase64Url(): void
+    {
+        $pair     = TestVapidKeys::pair();
+        $standard = static fn (string $key): string => strtr($key, '-_', '+/') . '=';
+        $vapid    = new VapidCredentials($standard($pair['publicKey']), $standard($pair['privateKey']));
+
+        self::assertSame($pair['publicKey'], $vapid->normalizedPublicKey());
+        self::assertSame($pair['privateKey'], $vapid->normalizedPrivateKey());
+        self::assertSame('', (new VapidCredentials('***', '***'))->normalizedPublicKey());
+    }
+
     public function testEmptySubjectUsesTheDefault(): void
     {
         $pair = TestVapidKeys::pair();
@@ -62,7 +88,10 @@ final class VapidCredentialsTest extends TestCase
         yield 'public compressed point' => [$b64("\x02" . str_repeat('a', 64)), $pair['privateKey'], '', 'public key is invalid'];
         yield 'private not base64' => [$pair['publicKey'], 'pr*vate', '', 'private key is invalid'];
         yield 'private wrong length' => [$pair['publicKey'], $b64(str_repeat('k', 31)), '', 'private key is invalid'];
-        yield 'subject not a URL' => [$pair['publicKey'], $pair['privateKey'], 'ops at example', 'subject is invalid'];
+        yield 'public over-padded' => [$pair['publicKey'] . '===', $pair['privateKey'], '', 'public key is invalid'];
+        yield 'public padding not canonical' => [$pair['publicKey'] . '==', $pair['privateKey'], '', 'public key is invalid'];
+        yield 'public padding inside' => ['BA==' . $pair['publicKey'], $pair['privateKey'], '', 'public key is invalid'];
+        yield 'private over-padded' => [$pair['publicKey'], $pair['privateKey'] . '=====', '', 'private key is invalid'];
     }
 
     #[DataProvider('invalidProvider')]
