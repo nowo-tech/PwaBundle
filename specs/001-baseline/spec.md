@@ -98,10 +98,13 @@ See user stories US-01…US-06 in [`docs/SPEC-DRIVEN-DEVELOPMENT.md`](../../docs
 Areas introduced by releases after the baseline review; each requirement names the area and what its main source does (class docblock).
 
 - **FR-BRAND-001** `src/Brand/`: Applies the brand of a `nowo-tech/brand-contracts` provider to the web manifest (spec 220 S4, see PwaBrand).
+- **FR-SETTINGS-001** `src/Settings/`: `PwaConfigProviderInterface` is the port to the runtime settings (Web Push VAPID credentials as `VapidCredentials`, manifest / service worker cache lifetimes); the bundle MUST ask it on every use and the default `FallbackPwaConfigProvider` MUST read only the bundle configuration (REQ-RUNTIME-004).
+- **FR-SETTINGS-002**: `PwaConfigResolver` and `PwaSettingsSection` MUST serve the `pwa` Instance Settings section when `nowo_pwa.settings.instance_settings` is true, fall back to the configuration for unstored values and fail closed on a half-stored VAPID pair.
+- **FR-SETTINGS-003**: `PwaSettings::settings()` MUST list the declared env-style settings, matching the table in `docs/CONFIGURATION.md`.
 
 ## Success Criteria
 
-- **SC-001**: **76/76** files mapped in [`code-inventory.md`](code-inventory.md).
+- **SC-001**: **83/83** files mapped in [`code-inventory.md`](code-inventory.md).
 - **SC-002**: Config keys in [`docs/CONFIGURATION.md`](../../docs/CONFIGURATION.md) match `Configuration.php` and node definitions.
 - **SC-003**: `make release-check` passes (PHPUnit 100%, Vitest 100%, PHPStan).
 - **SC-004**: Demo healthcheck returns valid manifest JSON and SW with cache prefix.

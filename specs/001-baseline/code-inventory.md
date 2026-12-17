@@ -2,7 +2,7 @@
 
 **Baseline spec**: [`spec.md`](spec.md)  
 **Package**: `nowo-tech/pwa-bundle`  
-**Last audited**: 2026-11-26 (sweep: 2026-10-20 baseline + later sources; 1.17 script-loaded logger) (v1.10 UiKit offline page; push diagnostics from v1.7.0 — see [`../002-push-diagnostics/spec.md`](../002-push-diagnostics/spec.md); audit: `git ls-files src | wc -l` → 76)
+**Last audited**: 2026-12-17 (sweep: 2026-10-20 baseline + later sources; 1.17 script-loaded logger; 1.18 runtime settings port) (v1.10 UiKit offline page; push diagnostics from v1.7.0 — see [`../002-push-diagnostics/spec.md`](../002-push-diagnostics/spec.md); audit: `git ls-files src | wc -l` → 83)
 
 This file proves that **every production source artifact** under `src/` is referenced by the baseline specification. PHPUnit under `tests/` is out of scope unless promoted in the spec.
 
@@ -124,6 +124,20 @@ These 9 `src/` files were added by releases after the last review. Each row maps
 | `WebPush/PushRecipientSubscriptionProviderInterface.php` | Host port to the application's push subscription storage, keyed by the recipient's user identifier. | FR-PUSH-002 |
 | `WebPush/WebPushHttpClientFactory.php` | Resolves the PSR-18 client used for Web Push deliveries with bundle-level deadlines (REQ-RUNTIME-001). | FR-PUSH-002 |
 
+## Sources added with 1.18 (sweep 2026-12-17)
+
+Runtime settings port (REQ-RUNTIME-004, REQ-ARCH-001 rule 8) and the once-guard test of the script banner. Descriptions come from the class docblocks.
+
+| Source file | Spec section | Requirement IDs |
+| --- | --- | --- |
+| `Settings/PwaConfigProviderInterface.php` | Source of the runtime settings (VAPID credentials, manifest / service worker cache lifetimes), asked on every use | FR-SETTINGS-001 |
+| `Settings/FallbackPwaConfigProvider.php` | Default provider: reads only the bundle configuration (stateless, worker-safe) | FR-SETTINGS-001 |
+| `Settings/PwaConfigResolver.php` | Provider over the `pwa` Instance Settings section with fallback to the configuration; VAPID pair fails closed | FR-SETTINGS-002 |
+| `Settings/PwaSettings.php` | Declared env-style settings of the bundle (`settings()`), same list as `docs/CONFIGURATION.md` | FR-SETTINGS-003 |
+| `Settings/PwaSettingsSection.php` | The `pwa` Instance Settings section (VAPID pair, subject, cache lifetimes) | FR-SETTINGS-002 |
+| `Settings/VapidCredentials.php` | VAPID key pair value object: secret never exposed in messages, dumps or traces; keys normalised to base64url | FR-SETTINGS-001 |
+| `Resources/assets/src/logger-once.test.ts` | Vitest once-guard suite: the "script loaded" line prints once per page when the script is loaded twice | FR-ASSET-005, FR-TEST-001 |
+
 ## Coverage summary
 
 | Category | Files | Mapped |
@@ -135,7 +149,9 @@ These 9 `src/` files were added by releases after the last review. Each row maps
 | TS co-located tests | 6 | 6 |
 | Public JS/CSS + kit SW append | 3 | 3 |
 | Translations | 7 | 7 |
-| **Total `src/` artifacts** | **76** | **76** |
+| Added after the last baseline review (2026-11-16) | 9 | 9 |
+| Added with 1.18 (2026-12-17) | 7 | 7 |
+| **Total `src/` artifacts** | **83** | **83** |
 
 Build output `pwa.js` is documented as produced from `pwa.ts`; it is counted as a shipped artifact, not a separate authoring unit.
 
