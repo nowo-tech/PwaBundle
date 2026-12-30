@@ -6,6 +6,7 @@ namespace Nowo\PwaBundle\Tests\Integration\Settings;
 
 use Nowo\PwaBundle\PwaBundle;
 use Nowo\PwaBundle\Settings\PwaConfigProviderInterface;
+use Nowo\PwaBundle\Tests\Integration\NoopServicesResetter;
 use Nowo\PwaBundle\Tests\Support\MutablePwaConfigProvider;
 use Nowo\UiKitBundle\NowoUiKitBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -66,7 +67,7 @@ final class RuntimeSettingsTestKernel extends Kernel
         $container->addCompilerPass(new class implements CompilerPassInterface {
             public function process(ContainerBuilder $container): void
             {
-                $container->removeDefinition('services_resetter');
+                $container->register('services_resetter', NoopServicesResetter::class)->setPublic(true);
             }
         });
     }

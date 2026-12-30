@@ -89,7 +89,7 @@ final class DddHostPushTest extends TestCase
     public function testKeptAliveWorkerWithoutServicesResetterNeverMixesRecipients(): void
     {
         $client = $this->client(false);
-        self::assertFalse($client->getContainer()->has('services_resetter'));
+        self::assertInstanceOf(NoopServicesResetter::class, $client->getContainer()->get('services_resetter'));
 
         $expected = ['alice' => [self::ALICE], 'bob' => [self::BOB], '' => []];
         $baseline = 0;

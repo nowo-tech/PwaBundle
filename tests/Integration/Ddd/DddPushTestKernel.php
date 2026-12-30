@@ -9,6 +9,7 @@ use Nowo\PwaBundle\PwaBundle;
 use Nowo\PwaBundle\Tests\Integration\Ddd\Infrastructure\DoctrinePushRecipientSubscriptionProvider;
 use Nowo\PwaBundle\Tests\Integration\Ddd\Infrastructure\FixedCsrfTokenManager;
 use Nowo\PwaBundle\Tests\Integration\Ddd\Infrastructure\RecordingWebPushSender;
+use Nowo\PwaBundle\Tests\Integration\NoopServicesResetter;
 use Nowo\PwaBundle\WebPush\PushRecipientSubscriptionProviderInterface;
 use Nowo\PwaBundle\WebPush\WebPushSenderInterface;
 use Nowo\UiKitBundle\NowoUiKitBundle;
@@ -35,7 +36,7 @@ use function sys_get_temp_dir;
  * - the host implements only {@see PushRecipientSubscriptionProviderInterface} (no Symfony security type);
  * - users come from an in-memory provider (alice, bob).
  *
- * With `$servicesResetter` false the `services_resetter` service is removed, so nothing resets services between
+ * With `$servicesResetter` false the `services_resetter` service is a no-op, so nothing resets services between
  * requests (FrankenPHP worker mode with kernel reset false, REQ-RUNTIME-002).
  */
 final class DddPushTestKernel extends Kernel
@@ -82,7 +83,7 @@ final class DddPushTestKernel extends Kernel
         $container->addCompilerPass(new class implements CompilerPassInterface {
             public function process(ContainerBuilder $container): void
             {
-                $container->removeDefinition('services_resetter');
+                $container->register('services_resetter', NoopServicesResetter::class)->setPublic(true);
             }
         });
     }
